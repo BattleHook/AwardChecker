@@ -3,6 +3,7 @@ obj/
 Tests/bin/
 Tests/obj/
 *.award.xml
+!/Examples/Coltano Marconi 2026.award.xml
 *.mdb
 *.ldb
 *.csv

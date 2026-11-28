@@ -18,17 +18,8 @@ namespace AwardChecker
             if (startUtc > endUtc || end.Date >= new DateTime(9998, 12, 31))
                 throw new ArgumentException("Invalid inclusive UTC date/time range.");
             var endExclusiveUtc = endUtc.AddMinutes(1);
-            if (!DriverCatalog.IsSupportedProvider(provider))
-                throw new ArgumentException("The selected OLE DB provider is not supported.", nameof(provider));
-            var builder = new OleDbConnectionStringBuilder
+            using (var connection = OpenReadOnly(path, provider))
             {
-                Provider = provider, DataSource = Path.GetFullPath(path)
-            };
-            builder["Mode"] = "Read";
-            builder["Persist Security Info"] = false;
-            using (var connection = new OleDbConnection(builder.ConnectionString))
-            {
-                connection.Open();
                 var schema = connection.GetSchema("Columns", new[] { null, null, "QSOs", null });
                 var fields = new HashSet<string>(
                     schema.Rows.Cast<System.Data.DataRow>().Select(r => Convert.ToString(r["COLUMN_NAME"]) ?? ""),
@@ -81,6 +72,61 @@ namespace AwardChecker
             }
         }
 
+        private static OleDbConnection OpenReadOnly(string path, string provider)
+        {
+            if (!File.Exists(path)) throw new FileNotFoundException("Select an existing DXKeeper database.", path);
+            if (!DriverCatalog.IsSupportedProvider(provider))
+                throw new ArgumentException("The selected OLE DB provider is not supported.", nameof(provider));
+            var builder = new OleDbConnectionStringBuilder
+            {
+                Provider = provider, DataSource = Path.GetFullPath(path)
+            };
+            builder["Mode"] = "Read";
+            builder["Persist Security Info"] = false;
+            var connection = new OleDbConnection(builder.ConnectionString);
+            try
+            {
+                connection.Open();
+                return connection;
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
+        }
+
+        public static List<(string Callsign, MyLocation Location)> ReadUserLocations(string path, string provider)
+        {
+            using (var connection = OpenReadOnly(path, provider))
+            {
+                var locations = ReadEquipment(connection);
+                var schema = connection.GetSchema("Columns", new[] { null, null, "QSOs", null });
+                var fields = new HashSet<string>(schema.Rows.Cast<System.Data.DataRow>()
+                    .Select(r => Convert.ToString(r["COLUMN_NAME"]) ?? ""), StringComparer.OrdinalIgnoreCase);
+                var matches = new List<(string Callsign, MyLocation Location)>();
+                if (fields.Contains("STATION_CALLSIGN") && fields.Contains("MYQTHID"))
+                {
+                    using (var command = new OleDbCommand("SELECT DISTINCT [STATION_CALLSIGN], [MYQTHID] FROM [QSOs]", connection))
+                    using (var reader = command.ExecuteReader())
+                    {
+                        if (reader == null) throw new InvalidDataException("Station identity query returned no reader.");
+                        var seen = new HashSet<(string, string)>();
+                        while (reader.Read())
+                        {
+                            string call = Calls.Key(Convert.ToString(reader[0]) ?? "");
+                            string id = Calls.Key(Convert.ToString(reader[1]) ?? "");
+                            if (call.Length == 0 || !seen.Add((call, id))) continue;
+                            matches.Add((call, locations.TryGetValue(id, out var location) ? location : new MyLocation { ID = id }));
+                        }
+                    }
+                }
+                foreach (var location in locations.Values.Where(l => !matches.Any(m => m.Location == l)).ToList())
+                    matches.Add(("", location));
+                return matches.OrderBy(m => m.Callsign).ThenBy(m => m.Location.ID).ToList();
+            }
+        }
+
         private static Dictionary<string, MyLocation> ReadEquipment(OleDbConnection connection)
         {
             var schema = connection.GetSchema("Columns", new[] { null, null, "QTHs", null });
@@ -89,7 +135,7 @@ namespace AwardChecker
                 StringComparer.OrdinalIgnoreCase);
             var result = new Dictionary<string, MyLocation>();
             if (!fields.Contains("MYQTHID")) return result;
-            string[] wanted = { "MYQTHID", "Rig", "ANT", "Name", "StreetAddress", "City", "PostalCode", "Country", "Grid" };
+            string[] wanted = { "MYQTHID", "Rig", "ANT", "Name", "StreetAddress", "City", "PostalCode", "Country", "Grid", "Email" };
             string select = string.Join(", ", wanted.Select(f => fields.Contains(f) ? "[" + f + "]" : "Null AS [" + f + "]"));
             using (var command = new OleDbCommand("SELECT " + select + " FROM [QTHs]", connection))
             using (var reader = command.ExecuteReader())
@@ -106,7 +152,7 @@ namespace AwardChecker
                     {
                         ID = Text("MYQTHID"), Found = true, Rig = Text("Rig"), Antenna = Text("ANT"),
                         Name = Text("Name"), Street = Text("StreetAddress"), City = Text("City"),
-                        PostalCode = Text("PostalCode"), Country = Text("Country"), Locator = Text("Grid")
+                        PostalCode = Text("PostalCode"), Country = Text("Country"), Locator = Text("Grid"), Email = Text("Email")
                     });
                 }
             }

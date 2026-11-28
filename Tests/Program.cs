@@ -1088,6 +1088,34 @@ Let me know if you need anything else!";
                     Equal(true, html.Contains("<td class=\"comment\">&lt;script&gt;"));
                 });
             });
+            Test("Contact details round trip and both HTML layouts use the same QSOs", () =>
+            {
+                WithTempDirectory(dir =>
+                {
+                    var p = Basic();
+                    var early = Q("EARLY", Day); early.MyQTHID = "Z";
+                    var late = Q("LATE", Day.AddHours(1)); late.MyQTHID = "A";
+                    var score = Scorer.Score(p, new[] { late, early });
+                    string profilePath = Path.Combine(dir, "Defaults", "User-Profile.xml");
+                    var contact = new UserProfile { Callsign = "N0TEST", Name = "Example & <Name>",
+                        Address = "One Example Road\r\nExample City", Email = "me@example.invalid" };
+                    contact.Save(profilePath);
+                    var loaded = UserProfile.Load(profilePath);
+                    Equal(contact.Address, loaded.Address);
+                    foreach (bool byDate in new[] { false, true })
+                    {
+                        string path = Path.Combine(dir, byDate ? "date.html" : "sectioned.html");
+                        Reports.WriteHtml(path, score, p, score.Qsos, Day, loaded, byDate);
+                        string html = File.ReadAllText(path);
+                        Equal(true, html.Contains("</h1><p class=\"user-profile\">Callsign: N0TEST<br>Name: Example &amp; &lt;Name&gt;<br>Address: One Example Road<br>Example City<br>Email: me@example.invalid"));
+                        int first = html.IndexOf(">EARLY<", StringComparison.Ordinal);
+                        int second = html.IndexOf(">LATE<", StringComparison.Ordinal);
+                        Equal(true, first >= 0 && second >= 0);
+                        Equal(byDate, first < second);
+                        Equal(byDate, html.Contains("QSOs by UTC date and time"));
+                    }
+                });
+            });
             Test("HTML uses saved widths and leaves absent Submode empty", () =>
             {
                 WithTempDirectory(dir =>
@@ -1216,6 +1244,11 @@ Let me know if you need anything else!";
                         CheckMonthlyDraft(rules);
                         AwardRulesPreview(rules, directory);
                     });
+                }
+                else if (args[i] == "--coltano-preview" && i + 2 < args.Length)
+                {
+                    string profilePath = args[++i], previewDir = args[++i];
+                    Test("Coltano profile, station minimum and rendered UI", () => ColtanoPreview(profilePath, previewDir));
                 }
                 else if (args[i] == "--summary-preview" && i + 1 < args.Length)
                 {
@@ -1440,6 +1473,42 @@ AWARD CLASSES
             Application.DoEvents(); Capture(form, Path.Combine(directory, "preview-all-locations.png"));
             var reportButton = (Button)typeof(MainForm).GetField("exportReport", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
             Equal(1, reportButton.Parent.Controls.OfType<Button>().Select(button => button.Height).Distinct().Count());
+            var chronological = (Button)typeof(MainForm).GetField("exportChronologicalReport", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
+            var user = new UserProfile { Callsign = "N0TEST", Name = "Example Operator",
+                Address = "123 Example Street\r\n0000 AA Sample City\r\nExample Country", Email = "operator@example.invalid" };
+            typeof(MainForm).GetMethod("ApplyUserProfile", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(form, new object[] { user });
+            tabs.SelectedIndex = 4;
+            Application.DoEvents();
+            Capture(form, Path.Combine(directory, "user-profile.png"));
+            form.Size = new Size(1100, 780);
+            Application.DoEvents();
+            Capture(form, Path.Combine(directory, "user-profile-minimum.png"));
+            object?[] pickerArgs = {
+                new[] { ("N0TEST", new MyLocation { ID = "HOME" }), ("N0TEST", new MyLocation { ID = "FIELD" }) }, null
+            };
+            using (var dialog = (Form)typeof(MainForm).GetMethod("UserLocationDialog", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, pickerArgs))
+            {
+                Equal(false, ((Button)dialog.AcceptButton).Enabled);
+                ((ComboBox)pickerArgs[1]!).SelectedIndex = 1;
+                Equal(true, ((Button)dialog.AcceptButton).Enabled);
+                dialog.StartPosition = FormStartPosition.Manual;
+                dialog.Location = form.Location;
+                dialog.Show(form);
+                Application.DoEvents();
+                Capture(dialog, Path.Combine(directory, "user-profile-import.png"));
+            }
+            tabs.SelectedIndex = 3;
+            Application.DoEvents();
+            Equal(true, chronological.Enabled && chronological.Parent.ClientRectangle.Contains(chronological.Bounds));
+            Capture(form, Path.Combine(directory, "reports-minimum.png"));
+            form.Size = new Size(1280, 900);
+            Application.DoEvents();
+            Capture(form, Path.Combine(directory, "reports.png"));
+            var reportScore = Scorer.Score(profile, qsos);
+            Reports.WriteHtml(Path.Combine(directory, "user-sectioned.html"), reportScore, profile, reportScore.Qsos, Day, user);
+            Reports.WriteHtml(Path.Combine(directory, "user-by-qso-date.html"), reportScore, profile, reportScore.Qsos, Day, user, true);
             var stationsGrid = (DataGridView)typeof(MainForm).GetField("stationGrid", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
             var stationFilter = (CheckBox)typeof(MainForm).GetField("workedStationsOnly", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
             var resultTabs = (TabControl)stationsGrid.Parent.Parent;
@@ -1527,15 +1596,15 @@ AWARD CLASSES
             Capture(form, Path.Combine(directory, "preview-adjustable-widths.png"));
             var profileName = (TextBox)typeof(MainForm).GetField("name", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
             var export = (Button)typeof(MainForm).GetField("exportQsos", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
-            Equal("AwardChecker v1.0.5", form.Text);
+            Equal("AwardChecker v1.0.6", form.Text);
             Equal(true, export.Enabled);
             profileName.Text += " edited";
-            Equal("AwardChecker v1.0.5", form.Text);
+            Equal("AwardChecker v1.0.6", form.Text);
             Equal(false, export.Enabled);
             Equal(true, (bool)typeof(MainForm).GetField("dirty", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form));
             var applyProfile = typeof(MainForm).GetMethod("ApplyProfile", BindingFlags.Instance | BindingFlags.NonPublic)!;
             applyProfile.Invoke(form, new object?[] { ModeProfile(), null });
-            Equal("AwardChecker v1.0.5", form.Text);
+            Equal("AwardChecker v1.0.6", form.Text);
             tabs.SelectedIndex = 2; Application.DoEvents();
             var modeGrid = (DataGridView)typeof(MainForm).GetField("modeGrid", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
             var pointSelector = (ComboBox)typeof(MainForm).GetField("pointScoring", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form);
@@ -1559,12 +1628,12 @@ AWARD CLASSES
             pointSelector.SelectedIndex = 1; Application.DoEvents();
             Equal(10, Scorer.Score((Profile)read.Invoke(form, null), new[] { Q("MAIN", Day) }).TotalPoints);
             applyProfile.Invoke(form, new object?[] { SyntheticProfile(), null });
-            Equal("AwardChecker v1.0.5", form.Text);
+            Equal("AwardChecker v1.0.6", form.Text);
             Equal(0, pointSelector.SelectedIndex); Equal(false, modeGrid.Columns["Points"].Visible);
             applyProfile.Invoke(form, new object?[] { SyntheticProfile(), "synthetic.award.xml" });
-            Equal("AwardChecker v1.0.5 - Synthetic activity", form.Text);
+            Equal("AwardChecker v1.0.6 - Synthetic activity", form.Text);
             profileName.Text = "Saved profile title";
-            Equal("AwardChecker v1.0.5 - Synthetic activity", form.Text);
+            Equal("AwardChecker v1.0.6 - Synthetic activity", form.Text);
             WithTempDirectory(dir =>
             {
                 string path = Path.Combine(dir, "saved-title.award.xml");
@@ -1573,12 +1642,12 @@ AWARD CLASSES
                 typeof(MainForm).GetMethod("MarkProfileSaved", BindingFlags.Instance | BindingFlags.NonPublic)!
                     .Invoke(form, new object[] { saved, path });
             });
-            Equal("AwardChecker v1.0.5 - Saved profile title", form.Text);
+            Equal("AwardChecker v1.0.6 - Saved profile title", form.Text);
             tabs.SelectedIndex = 0;
             Application.DoEvents();
             Capture(form, Path.Combine(directory, "preview-saved-profile-title.png"));
             applyProfile.Invoke(form, new object?[] { new Profile(), null });
-            Equal("AwardChecker v1.0.5", form.Text);
+            Equal("AwardChecker v1.0.6", form.Text);
             Application.DoEvents();
             Capture(form, Path.Combine(directory, "preview-profile-title.png"));
             // Only synthetic fixture edits exist in this test-owned window.
@@ -1734,6 +1803,134 @@ AWARD CLASSES
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             Capture(form, path);
             typeof(MainForm).GetField("dirty", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(form, false);
+            form.Close();
+        }
+    }
+
+    private static void ColtanoPreview(string profilePath, string directory)
+    {
+        var profile = Profiles.Load(profilePath);
+        Equal(new DateTime(2026, 11, 15, 0, 1, 0, DateTimeKind.Utc), profile.StartUtc);
+        Equal(new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc), profile.EndExclusiveUtc);
+        Equal(3, profile.MinimumQsosPerStation);
+        Equal("IQ5PJ,IY5PIS", string.Join(",", profile.MainCalls.OrderBy(c => c)));
+        var startUtc = profile.StartUtc;
+        var contacts = new[]
+        {
+            Q("IY5PIS", startUtc, "40M", "FT8"),
+            Q("IY5PIS", startUtc.AddMinutes(1), "40M", "FT4"),
+            Q("IY5PIS", startUtc.AddMinutes(2), "20M", "FT8"),
+            Q("IY5PIS", startUtc.AddDays(1), "40M", "FT8"),
+            Q("IQ5PJ", startUtc.AddMinutes(-1), "80M", "CW"),
+            Q("IQ5PJ", startUtc, "40M", "USB"),
+            Q("IQ5PJ", startUtc.AddMinutes(1), "40M", "SSB"),
+            Q("IQ5PJ", startUtc.AddMinutes(2), "20M", "CW"),
+            Q("IQ5PJ", startUtc.AddMinutes(3), "6M", "FT8"),
+            Q("IQ5PJ", profile.EndExclusiveUtc, "80M", "CW")
+        };
+        var shortResult = Scorer.Score(profile, contacts);
+        Equal(false, shortResult.MinimumQualified);
+        Equal(4, shortResult.Stations.Single(s => s.Call == "IY5PIS").CountedQsos);
+        Equal(2, shortResult.Stations.Single(s => s.Call == "IQ5PJ").CountedQsos);
+        var metResult = Scorer.Score(profile, contacts.Where(q => q != contacts[3]).Concat(new[]
+            { Q("IQ5PJ", profile.EndExclusiveUtc.AddSeconds(-1), "30M", "BPSK31") }));
+        Equal(true, metResult.Stations.All(s => s.CountedQsos == 3));
+        Equal(true, metResult.MinimumQualified);
+
+        Directory.CreateDirectory(directory);
+        var savedPath = Path.Combine(directory, "coltano-roundtrip.xml");
+        Profiles.Save(profile, savedPath);
+        Equal(3, Profiles.Load(savedPath).MinimumQsosPerStation);
+        File.Delete(savedPath);
+        var reportPath = Path.Combine(directory, "coltano-report.html");
+        Reports.WriteHtml(reportPath, shortResult, profile, shortResult.Qsos, startUtc);
+        Equal(true, File.ReadAllText(reportPath).Contains("IQ5PJ: 2 counted / 3 required"));
+        using (var form = new MainForm(DriverCatalog.Jet40))
+        {
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(-20000, -20000);
+            form.ShowInTaskbar = false;
+            form.Show();
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var tabs = (TabControl)typeof(MainForm).GetField("tabs", flags)!.GetValue(form);
+            var minimum = (NumericUpDown)typeof(MainForm).GetField("minimumQsosPerStation", flags)!.GetValue(form);
+            var summary = (Label)typeof(MainForm).GetField("summary", flags)!.GetValue(form);
+            typeof(MainForm).GetMethod("ApplyProfile", flags)!.Invoke(form, new object?[] { profile, null });
+            var saved = (Profile)typeof(MainForm).GetMethod("ReadProfile", flags)!.Invoke(form, null);
+            Equal(3, saved.MinimumQsosPerStation);
+            foreach (var size in new[] { new Size(1280, 900), new Size(1100, 780) })
+            {
+                form.Size = size;
+                tabs.SelectedIndex = 0;
+                Application.DoEvents();
+                Equal(true, tabs.TabPages[0].RectangleToScreen(tabs.TabPages[0].ClientRectangle)
+                    .Contains(minimum.RectangleToScreen(minimum.ClientRectangle)));
+                Capture(form, Path.Combine(directory, "profile-" + size.Width + ".png"));
+                typeof(MainForm).GetMethod("DisplayResults", flags)!
+                    .Invoke(form, new object[] { shortResult, profile, startUtc });
+                Application.DoEvents();
+                Equal(true, summary.Text.Contains("Station minimum: 1/2 met (3 QSOs each)"));
+                Capture(form, Path.Combine(directory, "result-" + size.Width + ".png"));
+            }
+            tabs.SelectedIndex = 2;
+            Application.DoEvents();
+            Capture(form, Path.Combine(directory, "modes-1100.png"));
+            var modeRows = new BindingList<ModeRow>
+            {
+                new ModeRow { Mode = "FT8", Group = "OTHER", Points = 7 },
+                new ModeRow { Mode = "FT4", Group = "DIGI", Points = 2 },
+                new ModeRow { Mode = "RTTY", Group = "DIGI", Points = 4 },
+                new ModeRow { Mode = "Custom", Group = "OTHER" }
+            };
+            var applyGroup = typeof(MainForm).GetMethod("ApplyModeGroup", BindingFlags.Static | BindingFlags.NonPublic)!;
+            Func<List<string>, bool> decline = moves => { Equal("FT8", string.Join(",", moves)); return false; };
+            var selection = new[] { "FT8", "FT4", "RTTY" };
+            Equal(false, (bool)applyGroup.Invoke(null, new object[] { modeRows, "DIGI", selection, decline }));
+            Equal("OTHER", modeRows[0].Group);
+            Func<List<string>, bool> accept = _ => true;
+            Equal(true, (bool)applyGroup.Invoke(null, new object[] { modeRows, "DIGI", selection, accept }));
+            Equal(true, modeRows.Take(3).All(row => row.Enabled && row.Group == "DIGI"));
+            Equal(7, modeRows[0].Points);
+            foreach (var mode in Calls.Parse("AM BPSK BPSK31 BPSK63 BPSK125 CW DOMINO FAX FM FSK441 JT4 JT9 JT65 LSB MFSK MSK144 OLIVIA OPERA PACKET PSK31 PSK63 RTTYR SSTV SSB USB WSPR"))
+                modeRows.Add(new ModeRow { Mode = mode, Group = "OTHER" });
+            using (var dialog = (Form)typeof(MainForm).GetMethod("CreateModeGroupDialog", flags)!
+                .Invoke(form, new object[] { modeRows }))
+            {
+                dialog.StartPosition = FormStartPosition.Manual;
+                dialog.Location = form.Location;
+                dialog.Show(form);
+                dialog.Controls.Find("targetModeGroup", true).Single().Text = "DIGI";
+                var checklist = (CheckedListBox)dialog.Controls.Find("bulkModes", true).Single();
+                Equal(string.Join(",", modeRows.Select(row => Calls.Key(row.Mode)).OrderBy(mode => mode)),
+                    string.Join(",", checklist.Items.Cast<string>()));
+                Equal(0, checklist.CheckedItems.Count);
+                foreach (string mode in selection)
+                    checklist.SetItemChecked(checklist.Items.IndexOf(mode), true);
+                Application.DoEvents();
+                var firstMode = checklist.GetItemRectangle(0);
+                Equal(true, Enumerable.Range(1, checklist.Items.Count - 1).Any(i =>
+                {
+                    var item = checklist.GetItemRectangle(i);
+                    return item.Left > firstMode.Left && checklist.ClientRectangle.Contains(item);
+                }));
+                Capture(dialog, Path.Combine(directory, "bulk-modes.png"));
+                foreach (var size in new[] { dialog.MinimumSize, new Size(720, 480) })
+                {
+                    dialog.Size = size;
+                    Application.DoEvents();
+                    foreach (var control in new Control[] { checklist, (Control)dialog.AcceptButton, (Control)dialog.CancelButton })
+                        Equal(true, dialog.RectangleToScreen(dialog.ClientRectangle)
+                            .Contains(control.RectangleToScreen(control.ClientRectangle)));
+                    Equal(3, checklist.CheckedItems.Count);
+                }
+                modeRows[0].Enabled = modeRows[1].Enabled = false;
+                ((Button)dialog.AcceptButton).PerformClick();
+                Equal(DialogResult.OK, dialog.DialogResult);
+                Equal(true, modeRows[0].Enabled && modeRows[1].Enabled);
+                Equal(false, modeRows[3].Enabled);
+                Equal("OTHER", modeRows[3].Group);
+            }
+            typeof(MainForm).GetField("dirty", flags)!.SetValue(form, false);
             form.Close();
         }
     }

@@ -17,6 +17,7 @@ namespace AwardChecker
         public string Defaults { get; }
         public string Reports { get; }
         public string UserColumns => Path.Combine(Defaults, "User-Columns.xml");
+        public string UserProfile => Path.Combine(Defaults, "User-Profile.xml");
         public string LastDatabase => Path.Combine(Defaults, "Last-Database.txt");
 
         public RuntimeFolders(string applicationDirectory)

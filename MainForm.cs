@@ -28,6 +28,7 @@ namespace AwardChecker
         private readonly DateTimePicker start = DateBox(), end = DateBox();
         private readonly DateTimePicker startTime = TimeBox(), endTime = TimeBox();
         private readonly NumericUpDown mainPoints = PointsBox(), memberPoints = PointsBox(), minimumPoints = PointsBox();
+        private readonly NumericUpDown minimumQsosPerStation = PointsBox();
         private readonly ComboBox counting = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox pointScoring = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 235 };
         private readonly CheckBox grouped = new CheckBox { Text = "Count by mode group (otherwise by individual mode)", AutoSize = true };
@@ -42,6 +43,9 @@ namespace AwardChecker
         private readonly Button exportStations = new Button { Text = "Export station CSV", AutoSize = true, Enabled = false };
         private readonly Button exportLevels = new Button { Text = "Export award CSV", AutoSize = true, Enabled = false };
         private readonly Button exportReport = new Button { Text = "Sectioned report...", AutoSize = true, Enabled = false };
+        private readonly Button exportChronologicalReport = new Button { Text = "Report by QSO date...", AutoSize = true, Enabled = false };
+        private readonly TextBox userCall = new TextBox(), userName = new TextBox(), userEmail = new TextBox(),
+            userAddress = new TextBox { Multiline = true, Height = 86, ScrollBars = ScrollBars.Vertical };
         private readonly ComboBox locationSection = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly CheckBox workedStationsOnly = new CheckBox
         { Text = "Only stations with counted QSOs (> 0)  |  Green = counted QSOs", Dock = DockStyle.Top, Height = 32 };
@@ -115,7 +119,7 @@ namespace AwardChecker
             dbRow.Controls.Add(scoreButton, 3, 0);
             layout.Controls.Add(dbRow, 0, 1);
             layout.Controls.Add(tabs, 0, 2);
-            BuildProfileTab(); BuildStationTab(); BuildEligibilityTab(); BuildResultsTab();
+            BuildProfileTab(); BuildStationTab(); BuildEligibilityTab(); BuildResultsTab(); BuildUserProfileTab();
             counting.DataSource = new[]
             {
                 "Once per station / period", "Once per station / UTC day",
@@ -137,6 +141,7 @@ namespace AwardChecker
             mainPoints.ValueChanged += (_, __) => Changed();
             memberPoints.ValueChanged += (_, __) => Changed();
             minimumPoints.ValueChanged += (_, __) => Changed();
+            minimumQsosPerStation.ValueChanged += (_, __) => Changed();
             counting.SelectedIndexChanged += (_, __) => Changed();
             pointScoring.SelectedIndexChanged += (_, __) => { UpdatePointScoring(); Changed(); };
             grouped.CheckedChanged += (_, __) => Changed();
@@ -164,6 +169,7 @@ namespace AwardChecker
             dirty = false;
             Shown += (_, __) => Guard(() =>
             {
+                ApplyUserProfile(UserProfile.Load(RuntimeFolders.Current.UserProfile));
                 string path = DatabasePreference.Load(RuntimeFolders.Current.LastDatabase);
                 if (path.Length == 0) return;
                 database.Text = path;
@@ -238,9 +244,9 @@ namespace AwardChecker
             button.Click += (_, __) => Guard(action);
             parent.Controls.Add(button);
         }
-        private static void Field(TableLayoutPanel table, string label, Control control, int row)
+        private static void Field(TableLayoutPanel table, string label, Control control, int row, int height = 38)
         {
-            table.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             table.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row);
             control.Dock = DockStyle.Fill;
             table.Controls.Add(control, 1, row);
@@ -307,20 +313,21 @@ namespace AwardChecker
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 10, Padding = new Padding(0, 0, 15, 0) };
+            var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 11, Padding = new Padding(0, 0, 15, 0) };
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Field(fields, "Profile name", name, 0);
             Field(fields, "Begin (UTC)", DateTimeBoxes(start, startTime), 1);
             Field(fields, "End (UTC, inclusive)", DateTimeBoxes(end, endTime), 2);
             Field(fields, "Minimum points to qualify", minimumPoints, 3);
-            Field(fields, "Counting rule", counting, 4);
-            Field(fields, "Mode counting", grouped, 5);
-            Field(fields, "Own station (optional)", ownStation, 6);
-            Field(fields, "Official rules URL", source, 7);
+            Field(fields, "Min. QSOs per station (0 = off)", minimumQsosPerStation, 4);
+            Field(fields, "Counting rule", counting, 5);
+            Field(fields, "Mode counting", grouped, 6);
+            Field(fields, "Own station (optional)", ownStation, 7);
+            Field(fields, "Official rules URL", source, 8);
             notes.Multiline = true; notes.ScrollBars = ScrollBars.Vertical;
-            fields.Controls.Add(new Label { Text = "Notes / interpretations", AutoSize = true }, 0, 8);
-            fields.Controls.Add(notes, 1, 8); notes.Dock = DockStyle.Fill;
+            fields.Controls.Add(new Label { Text = "Notes / interpretations", AutoSize = true }, 0, 9);
+            fields.Controls.Add(notes, 1, 9); notes.Dock = DockStyle.Fill;
             fields.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var explanation = new Label
             {
@@ -330,7 +337,7 @@ namespace AwardChecker
                     "QSO_COMPLETE must be Y; other values are held for review.",
                 Dock = DockStyle.Fill
             };
-            fields.Controls.Add(explanation, 0, 9); fields.SetColumnSpan(explanation, 2);
+            fields.Controls.Add(explanation, 0, 10); fields.SetColumnSpan(explanation, 2);
             fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
             var levelsPanel = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1 };
             levelsPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
@@ -413,6 +420,7 @@ namespace AwardChecker
             modeButtons.Controls.Add(pointScoring);
             AddButton(modeButtons, "Select all modes", () => SetAllModes(true));
             AddButton(modeButtons, "Clear all modes", () => SetAllModes(false));
+            AddButton(modeButtons, "Add modes to group...", AddModesToGroup);
             modePanel.Controls.Add(modeButtons, 0, 1);
             modePanel.Controls.Add(modeGrid, 0, 2);
             layout.Controls.Add(bandPanel, 0, 0); layout.Controls.Add(modePanel, 1, 0);
@@ -454,6 +462,87 @@ namespace AwardChecker
             modeGrid.Refresh(); Changed();
         }
 
+        private void AddModesToGroup()
+        {
+            if (!modeGrid.EndEdit())
+                throw new InvalidDataException("Finish editing the current mode first.");
+            var rows = (BindingList<ModeRow>)modeGrid.DataSource;
+            using (var dialog = CreateModeGroupDialog(rows))
+                dialog.ShowDialog(this);
+        }
+
+        private Form CreateModeGroupDialog(BindingList<ModeRow> rows)
+        {
+            var dialog = new Form
+            {
+                Text = "AwardChecker - Add modes to group", Font = Font,
+                ClientSize = new Size(600, 420), StartPosition = FormStartPosition.CenterParent,
+                MinimumSize = new Size(420, 300), FormBorderStyle = FormBorderStyle.Sizable,
+                MinimizeBox = false, MaximizeBox = false,
+                ShowInTaskbar = false
+            };
+            var fields = new TableLayoutPanel
+                { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Padding = new Padding(12) };
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var group = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Name = "targetModeGroup" };
+            group.Items.AddRange(rows.Select(r => Calls.Key(r.Group)).Where(g => g.Length > 0)
+                .Distinct().OrderBy(g => g).Cast<object>().ToArray());
+            Field(fields, "Mode group", group, 0);
+            var input = new CheckedListBox
+                { CheckOnClick = true, MultiColumn = true, IntegralHeight = false, Name = "bulkModes" };
+            input.ClientSizeChanged += (_, __) => input.ColumnWidth = Math.Max(1, input.ClientSize.Width / 2);
+            input.Items.AddRange(rows.Select(r => Calls.Key(r.Mode)).Where(m => m.Length > 0)
+                .Distinct().OrderBy(m => m).Cast<object>().ToArray());
+            Field(fields, "Available modes", input, 1);
+            fields.RowStyles[1] = new RowStyle(SizeType.Percent, 100);
+            fields.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            var buttons = Flow();
+            var add = new Button { Text = "Add modes", AutoSize = true };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel };
+            buttons.Controls.Add(add);
+            buttons.Controls.Add(cancel);
+            fields.Controls.Add(buttons, 1, 2);
+            dialog.Controls.Add(fields);
+            dialog.AcceptButton = add;
+            dialog.CancelButton = cancel;
+            add.Click += (_, __) => Guard(() =>
+            {
+                if (!ApplyModeGroup(rows, group.Text, input.CheckedItems.Cast<string>(), moves => MessageBox.Show(dialog,
+                    "Move these modes to " + Calls.Key(group.Text) + "?\r\n\r\n" + string.Join(", ", moves),
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes))
+                    return;
+                modeGrid.Refresh();
+                Changed();
+                dialog.DialogResult = DialogResult.OK;
+            });
+            return dialog;
+        }
+
+        private static bool ApplyModeGroup(BindingList<ModeRow> rows, string group, IEnumerable<string> selectedModes,
+            Func<List<string>, bool> confirmMove)
+        {
+            string target = Calls.Key(group);
+            if (target.Length == 0 || target.Any(char.IsControl))
+                throw new InvalidDataException("Choose or enter one mode group.");
+            var modes = selectedModes.ToList();
+            if (modes.Count == 0)
+                throw new InvalidDataException("Check at least one mode.");
+            var existing = rows.Where(r => modes.Contains(Calls.Key(r.Mode))).ToList();
+            if (modes.Any(m => existing.Count(r => Calls.Key(r.Mode) == m) != 1))
+                throw new InvalidDataException("Each checked mode must have exactly one row in the mode editor.");
+            var moves = existing.Where(r => Calls.Key(r.Group).Length > 0 && Calls.Key(r.Group) != target)
+                .Select(r => Calls.Key(r.Mode)).ToList();
+            if (moves.Count > 0 && !confirmMove(moves))
+                return false;
+            foreach (var row in existing)
+            {
+                row.Group = target;
+                row.Enabled = true;
+            }
+            return true;
+        }
+
         private void BuildResultsTab()
         {
             var page = Page("4  Scores and QSO details");
@@ -473,13 +562,15 @@ namespace AwardChecker
             exportLevels.Click += (_, __) => Guard(() => Export(results!.Levels, "award-levels"));
             layout.Controls.Add(actions, 0, 1);
             actions.Controls.Add(exportReport);
+            actions.Controls.Add(exportChronologicalReport);
             foreach (var button in actions.Controls.OfType<Button>())
             {
                 button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 button.MinimumSize = new Size(0, 29);
                 button.Height = 29;
             }
-            exportReport.Click += (_, __) => Guard(ExportReport);
+            exportReport.Click += (_, __) => Guard(() => ExportReport(false));
+            exportChronologicalReport.Click += (_, __) => Guard(() => ExportReport(true));
             var resultTabs = new TabControl { Dock = DockStyle.Fill, Font = tabs.Font,
                 DrawMode = TabDrawMode.OwnerDrawFixed };
             resultTabs.DrawItem += DrawTabHeader;
@@ -528,6 +619,7 @@ namespace AwardChecker
                 RuleSource = source.Text.Trim(), Notes = notes.Text, OwnStation = ownStation.Text,
                 MainPoints = (int)mainPoints.Value, MemberPoints = (int)memberPoints.Value,
                 MinimumPoints = (int)minimumPoints.Value,
+                MinimumQsosPerStation = (int)minimumQsosPerStation.Value,
                 Scoring = (PointScoring)pointScoring.SelectedIndex,
                 MainCalls = Calls.Parse(mainCalls.Text, "Main station list"), MemberCalls = Calls.Parse(memberCalls.Text, "Member station list"),
                 Counting = (CountingRule)counting.SelectedIndex, CountModeGroups = grouped.Checked,
@@ -567,6 +659,7 @@ namespace AwardChecker
                 memberCalls.Text = string.Join(Environment.NewLine, p.MemberCalls);
                 mainPoints.Value = p.MainPoints; memberPoints.Value = p.MemberPoints;
                 minimumPoints.Value = p.MinimumPoints;
+                minimumQsosPerStation.Value = p.MinimumQsosPerStation;
                 pointScoring.SelectedIndex = (int)p.Scoring;
                 counting.SelectedIndex = (int)p.Counting; grouped.Checked = p.CountModeGroups;
                 bands.Items.Clear();
@@ -613,7 +706,7 @@ namespace AwardChecker
             if (loading) return;
             results = null; scoredProfile = null;
             qsoGrid.DataSource = null; stationGrid.DataSource = null; qualificationGrid.DataSource = null;
-            exportQsos.Enabled = exportStations.Enabled = exportLevels.Enabled = exportReport.Enabled = false;
+            exportQsos.Enabled = exportStations.Enabled = exportLevels.Enabled = exportReport.Enabled = exportChronologicalReport.Enabled = false;
             sections.Clear(); locationSection.Items.Clear(); locationHeader.Text = "";
             summary.Text = "Results not calculated or stale. Click Read and score to refresh.";
             warnings.Text = "";
@@ -700,7 +793,8 @@ namespace AwardChecker
                     ? "Minimum qualification not configured"
                     : result.MinimumQualified
                         ? "Minimum qualification met"
-                        : "Minimum qualification not met; " + result.MinimumPointsNeeded + " points needed";
+                        : "Minimum qualification not met" + (result.MinimumPointsNeeded > 0
+                            ? "; " + result.MinimumPointsNeeded + " points needed" : "");
                 string highestLevels = string.IsNullOrEmpty(result.HighestLevels) ? "None" : result.HighestLevels;
                 var countedQsos = result.Qsos.Where(q => q.Status == "Counted").ToList();
                 int bandCount = countedQsos.Select(q => q.Band).Distinct().Count();
@@ -710,6 +804,7 @@ namespace AwardChecker
                 summary.Text = $"{p.Name}   |   {result.TotalPoints} points   |   {result.UniqueMain} unique main stations   |   {minimumStatus}   |   Highest levels: {highestLevels}\r\n" +
                     $"{p.StartUtc:yyyy-MM-dd HH:mm} through {p.EndUtc:yyyy-MM-dd HH:mm} UTC   |   {countedQsos.Count} counted QSOs   |   " +
                     $"{bandCount} bands   |   {modeCount} {modeLabel}\r\n" +
+                    (result.MinimumQsosPerStation > 0 ? result.MinimumStationStatus + "   |   " : "") +
                     $"Snapshot {scoredUtc:yyyy-MM-dd HH:mm:ss} UTC";
                 warnings.Text = string.Join(Environment.NewLine, result.Warnings.Concat(new[]
                 {
@@ -718,7 +813,7 @@ namespace AwardChecker
                 RefreshStations();
                 qualificationGrid.DataSource = new SortableList<LevelResult>(result.Levels);
                 RefreshQsoView();
-                exportQsos.Enabled = exportStations.Enabled = exportLevels.Enabled = exportReport.Enabled = true;
+                exportQsos.Enabled = exportStations.Enabled = exportLevels.Enabled = exportReport.Enabled = exportChronologicalReport.Enabled = true;
                 tabs.SelectedIndex = 3;
                 status.Text = "Read-only snapshot complete. Refresh explicitly after DXKeeper changes.";
         }
@@ -830,16 +925,101 @@ namespace AwardChecker
             }
         }
 
-        private void ExportReport()
+        private void BuildUserProfileTab()
+        {
+            var page = Page("5  User profile");
+            page.AutoScroll = true;
+            var fields = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2 };
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var description = new Label { AutoSize = true,
+                Text = "These details appear below the title in both HTML reports. Saved locally; the logbook is read-only." };
+            fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            fields.Controls.Add(description, 0, 0);
+            fields.SetColumnSpan(description, 2);
+            Field(fields, "Callsign", userCall, 1);
+            Field(fields, "Name", userName, 2);
+            Field(fields, "Postal address", userAddress, 3, 92);
+            Field(fields, "Email", userEmail, 4);
+            var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
+            AddButton(buttons, "Load from logbook...", ImportUserProfile);
+            AddButton(buttons, "Save user profile", () =>
+            {
+                ReadUserProfile().Save(RuntimeFolders.Current.UserProfile);
+                status.Text = "User profile saved locally.";
+            });
+            fields.Controls.Add(buttons, 1, 5);
+            page.Controls.Add(fields);
+        }
+
+        private UserProfile ReadUserProfile() => new UserProfile
+        {
+            Callsign = userCall.Text.Trim(), Name = userName.Text.Trim(),
+            Address = userAddress.Text.Trim(), Email = userEmail.Text.Trim()
+        };
+
+        private void ApplyUserProfile(UserProfile profile)
+        {
+            userCall.Text = profile.Callsign;
+            userName.Text = profile.Name;
+            userAddress.Text = profile.Address;
+            userEmail.Text = profile.Email;
+        }
+
+        private void ImportUserProfile()
+        {
+            var choices = Database.ReadUserLocations(database.Text.Trim(), databaseProvider);
+            if (choices.Count == 0)
+                throw new InvalidDataException("No own station callsign or MyQTH location found. Enter your details manually.");
+            using (var dialog = UserLocationDialog(choices, out var picker))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                var selected = choices[picker.SelectedIndex];
+                string address = UserProfile.PostalAddress(selected.Location);
+                if (!string.IsNullOrWhiteSpace(selected.Callsign)) userCall.Text = selected.Callsign;
+                if (!string.IsNullOrWhiteSpace(selected.Location.Name)) userName.Text = selected.Location.Name;
+                if (!string.IsNullOrWhiteSpace(address)) userAddress.Text = address;
+                if (!string.IsNullOrWhiteSpace(selected.Location.Email)) userEmail.Text = selected.Location.Email;
+                status.Text = "Logbook fields loaded. Review them and save your user profile.";
+            }
+        }
+
+        private static Form UserLocationDialog(IReadOnlyList<(string Callsign, MyLocation Location)> choices, out ComboBox stationPicker)
+        {
+            var dialog = new Form { Text = "Choose station and MyQTH", StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog, ClientSize = new Size(460, 105),
+                MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Padding = new Padding(10) };
+            var picker = new ComboBox { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
+            foreach (var choice in choices)
+                picker.Items.Add((choice.Callsign.Length == 0 ? "(no station callsign)" : choice.Callsign) +
+                    " | MyQTH: " + (choice.Location.ID.Length == 0 ? "(none)" : choice.Location.ID));
+            picker.SelectedIndex = choices.Count == 1 ? 0 : -1;
+            var accept = new Button { Text = "Load", DialogResult = DialogResult.OK, AutoSize = true, Enabled = picker.SelectedIndex >= 0 };
+            var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+            picker.SelectedIndexChanged += (_, __) => accept.Enabled = picker.SelectedIndex >= 0;
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
+            buttons.Controls.Add(cancel);
+            buttons.Controls.Add(accept);
+            dialog.Controls.Add(buttons);
+            dialog.Controls.Add(picker);
+            dialog.AcceptButton = accept;
+            dialog.CancelButton = cancel;
+            stationPicker = picker;
+            return dialog;
+        }
+
+        private void ExportReport(bool chronological)
         {
             if (scoredProfile == null || results == null) throw new InvalidOperationException("Calculate fresh results first.");
-            using (var picker = new SaveFileDialog { Title = "AwardChecker - Export sectioned location report",
+            string kind = chronological ? "QSO date report" : "sectioned location report";
+            using (var picker = new SaveFileDialog { Title = "AwardChecker - Export " + kind,
                 InitialDirectory = RuntimeFolders.Ensure(RuntimeFolders.Current.Reports),
-                Filter = "HTML report (*.html)|*.html", FileName = SafeName(scoredProfile.Name) + "-report.html" })
+                Filter = "HTML report (*.html)|*.html",
+                FileName = SafeName(scoredProfile.Name) + (chronological ? "-by-qso-date.html" : "-report.html") })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
-                Reports.WriteHtml(picker.FileName, results, scoredProfile, CurrentQsos(), scoredUtc);
-                status.Text = "Exported sectioned report: " + picker.FileName;
+                Reports.WriteHtml(picker.FileName, results, scoredProfile, CurrentQsos(), scoredUtc, ReadUserProfile(), chronological);
+                status.Text = "Exported " + kind + ": " + picker.FileName;
             }
         }
 

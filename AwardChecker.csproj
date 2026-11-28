@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>AwardChecker.App</AssemblyName>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget Condition="'$(PlatformTarget)' == ''">x86</PlatformTarget>
     <RuntimeIdentifiers>win-x86;win-x64</RuntimeIdentifiers>
@@ -27,5 +27,6 @@
     <Compile Include="MainForm.cs" />
     <Compile Include="Columns.cs" />
     <Compile Include="Report.cs" />
+    <Compile Include="UserProfile.cs" />
   </ItemGroup>
 </Project>

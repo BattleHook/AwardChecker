@@ -73,6 +73,8 @@ namespace AwardChecker
         public int MainPoints { get; set; } = 3;
         public int MemberPoints { get; set; } = 1;
         public int MinimumPoints { get; set; }
+        public int MinimumQsosPerStation { get; set; }
+        public bool ShouldSerializeMinimumQsosPerStation() => MinimumQsosPerStation != 0;
         public PointScoring Scoring { get; set; } = PointScoring.Category;
         public CountingRule Counting { get; set; } = CountingRule.StationBandModePerPeriod;
         public bool CountModeGroups { get; set; } = true;
@@ -125,6 +127,8 @@ namespace AwardChecker
             if (MainPoints < 0 || MemberPoints < 0 || MinimumPoints < 0 ||
                 MainPoints > 1000000 || MemberPoints > 1000000 || MinimumPoints > 1000000)
                 throw new InvalidDataException("Points must be between 0 and 1,000,000.");
+            if (MinimumQsosPerStation < 0 || MinimumQsosPerStation > 1000000)
+                throw new InvalidDataException("Minimum QSOs per station must be between 0 and 1,000,000.");
             MainCalls = Calls.Parse(string.Join("\n", MainCalls));
             MemberCalls = Calls.Parse(string.Join("\n", MemberCalls));
             if (MainCalls.Count + MemberCalls.Count == 0)
@@ -328,9 +332,13 @@ namespace AwardChecker
         public int UniqueMain => Qsos.Where(q => q.Category == "Main" && q.Status == "Counted")
             .Select(q => q.Call).Distinct().Count();
         public int MinimumPointsRequired { get; set; }
-        public bool MinimumQualificationConfigured => MinimumPointsRequired > 0;
-        public bool MinimumQualified => TotalPoints >= MinimumPointsRequired;
+        public int MinimumQsosPerStation { get; set; }
+        public bool MinimumQualificationConfigured => MinimumPointsRequired > 0 || MinimumQsosPerStation > 0;
+        public bool StationMinimumQualified => Stations.All(s => s.CountedQsos >= MinimumQsosPerStation);
+        public bool MinimumQualified => TotalPoints >= MinimumPointsRequired && StationMinimumQualified;
         public int MinimumPointsNeeded => Math.Max(0, MinimumPointsRequired - TotalPoints);
+        public string MinimumStationStatus => MinimumQsosPerStation == 0 ? "" :
+            $"Station minimum: {Stations.Count(s => s.CountedQsos >= MinimumQsosPerStation)}/{Stations.Count} met ({MinimumQsosPerStation} QSOs each)";
         public string HighestLevel => Levels.LastOrDefault(l => l.Qualified && l.Evaluated)?.Name ?? "None";
         public string HighestLevels => string.Join("; ", Levels.Where(l => l.Qualified && l.Evaluated)
             .GroupBy(l => l.Category).Select(group => group.Key + " " + group.Last().Name));
@@ -341,7 +349,11 @@ namespace AwardChecker
         public static ScoreResult Score(Profile profile, IEnumerable<Qso> qsos)
         {
             profile.Validate();
-            var result = new ScoreResult { MinimumPointsRequired = profile.MinimumPoints };
+            var result = new ScoreResult
+            {
+                MinimumPointsRequired = profile.MinimumPoints,
+                MinimumQsosPerStation = profile.MinimumQsosPerStation
+            };
             var main = new HashSet<string>(profile.MainCalls);
             var members = new HashSet<string>(profile.MemberCalls);
             var overlap = main.Intersect(members).OrderBy(c => c).ToList();
@@ -449,7 +461,7 @@ namespace AwardChecker
                 int points = categoryQsos.Sum(q => q.Points);
                 int mainStations = categoryQsos.Where(q => q.Category == "Main").Select(q => q.Call).Distinct().Count();
                 int qsoCount = categoryQsos.Count;
-                bool qualified = evaluated && (level.Metric == AwardMetric.Points
+                bool qualified = evaluated && result.StationMinimumQualified && (level.Metric == AwardMetric.Points
                     ? points >= level.Points && mainStations >= level.MainStations
                     : qsoCount >= level.Qsos);
                 result.Levels.Add(new LevelResult

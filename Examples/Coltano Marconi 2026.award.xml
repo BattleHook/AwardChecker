@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Profile>
+  <Version>1</Version>
+  <Name>Coltano Marconi 2026</Name>
+  <Start>2026-11-15T00:00:00</Start>
+  <End>2026-11-29T00:00:00</End>
+  <StartTime>00:01</StartTime>
+  <EndTime>23:59</EndTime>
+  <RuleSource>https://www.aripisa.it/</RuleSource>
+  <Notes>Three contacts with each listed call. A call/band/mode/UTC-day combination counts once. Use HamAward for the official award and eQSL. SWLs submit a log extract separately to iq5pj@aripisa.it; processing begins after 13 December 2026.</Notes>
+  <MainCalls>
+    <string>IY5PIS</string>
+    <string>IQ5PJ</string>
+  </MainCalls>
+  <MainPoints>0</MainPoints>
+  <MemberPoints>0</MemberPoints>
+  <MinimumQsosPerStation>3</MinimumQsosPerStation>
+  <Counting>StationBandModePerDay</Counting>
+  <CountModeGroups>true</CountModeGroups>
+  <Bands>
+    <string>80M</string>
+    <string>40M</string>
+    <string>30M</string>
+    <string>20M</string>
+    <string>17M</string>
+    <string>15M</string>
+    <string>12M</string>
+    <string>10M</string>
+  </Bands>
+  <Modes>
+    <ModeMapping><Mode>CW</Mode><Group>CW</Group></ModeMapping>
+    <ModeMapping><Mode>SSB</Mode><Group>SSB</Group></ModeMapping>
+    <ModeMapping><Mode>USB</Mode><Group>SSB</Group></ModeMapping>
+    <ModeMapping><Mode>LSB</Mode><Group>SSB</Group></ModeMapping>
+    <ModeMapping><Mode>FT8</Mode><Group>FT8</Group></ModeMapping>
+    <ModeMapping><Mode>FT4</Mode><Group>FT4</Group></ModeMapping>
+    <ModeMapping><Mode>RTTY</Mode><Group>RTTY</Group></ModeMapping>
+    <ModeMapping><Mode>RTTYR</Mode><Group>RTTY</Group></ModeMapping>
+    <ModeMapping><Mode>BPSK</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>BPSK31</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>BPSK63</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>BPSK125</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>PSK31</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>PSK63</Mode><Group>BPSK</Group></ModeMapping>
+    <ModeMapping><Mode>PSK125</Mode><Group>BPSK</Group></ModeMapping>
+  </Modes>
+</Profile>

@@ -25,7 +25,7 @@
 <body>
 <header>
   <h1>AwardChecker</h1>
-  <p>Windows desktop award analysis for DXKeeper logs. Version 1.0.5.</p>
+  <p>Windows desktop award analysis for DXKeeper logs. Version 1.0.6.</p>
   <p class="notice">Independent, provisional calculations. AwardChecker reads on
     explicit request and does not edit your log, submit QSOs or certify an award.</p>
   <nav aria-label="Guide sections"><ul>
@@ -68,22 +68,25 @@
     <h2>Create or load an award profile</h2>
     <ol>
       <li>Choose <strong>New profile</strong> or <strong>Load profile...</strong>.
-        No award template or station list is bundled. New profiles start with
+        The Coltano Marconi 2026 example is a separate, optional file. New profiles start with
         20M and CW as editable choices, no stations and no achievement levels.</li>
       <li>On tab 1, set the award name, inclusive Begin/End UTC dates and times,
-        counting rule, optional minimum points and category-specific levels.</li>
+        counting rule, optional minimum points and counted QSOs per listed station,
+        and category-specific levels.</li>
       <li>On tab 2, enter/import main and optional member calls. Callsign-list
         import replaces the selected category. Add at least one eligible station.</li>
       <li>On tab 3, enable eligible bands/modes, review mode groups and choose
         category-based or mode-based points. Mode-based scoring requires a
-        points value for every enabled mode.</li>
+        points value for every enabled mode. Use <strong>Add modes to group...</strong>
+        to check and assign several existing modes at once.</li>
       <li>Save a named <code>.award.xml</code> profile, select your DXKeeper
         <code>.mdb</code> with <strong>Browse...</strong>, then explicitly
         choose <strong>Read and score</strong>.</li>
     </ol>
     <p>Begin defaults to 00:00 and End to 23:59 UTC. The entire End minute counts.
       Old date-only profiles retain whole-day behavior. Saved profile names
-      appear in the title only after loading or successful saving.</p>
+      appear in the title only after loading or successful saving. Screenshots in
+      this guide illustrate the workflow and may show an earlier version.</p>
     <figure>
       <img src="screenshots/profile.png" alt="New award profile editor with empty award levels">
       <figcaption>Profile and award levels for a new award.</figcaption>

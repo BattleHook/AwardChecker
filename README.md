@@ -6,13 +6,15 @@ application. Database reads remain explicitly requested and **read-only**.
 AwardChecker does not update QSOs, control DXKeeper, submit logs, or contact
 award services.
 
-[User guide](docs/index.html) | [Support](#support) | [License](LICENSE)
+[User guide](docs/index.html) | [Changelog](CHANGELOG.md) | [Support](#support) | [License](LICENSE)
 
-Version **1.0.5** renames AwardScorer to AwardChecker and removes the built-in
-EUDXF template and station list. New profiles contain no award stations or
-achievement levels; import your own authorized rules/lists or load an existing
-profile. Existing `.award.xml` profiles and user defaults remain compatible.
-The source export contains no logs, saved personal profiles or release binaries.
+Version **1.0.6** adds minimum QSO counts per station, a two-column checklist
+for assigning modes to a group, and a chronological HTML report alongside
+the location-section report. Both reports can include details from a separate
+local user profile. The [Coltano Marconi 2026 example](./Examples/Coltano%20Marconi%202026.award.xml)
+is optional; new profiles still contain no award stations or achievement levels.
+Existing `.award.xml` profiles and user defaults remain compatible. The source
+export contains no logs, saved personal profiles or release binaries.
 
 ## Requirements and build
 
@@ -35,22 +37,16 @@ dotnet build AwardChecker.Launcher.csproj --configuration Release --no-restore -
 The Release launcher is `bin\Release\net48\AwardChecker.exe`; architecture-
 specific application builds are under `bin\Release\net48\x86` and `x64`.
 The tests build the x86 application. Copy the launcher/configuration, both
-architecture-specific app/configuration pairs, this README, LICENSE,
-THIRD-PARTY-NOTICES.md and the docs folder into the portable
+architecture-specific app/configuration pairs, this README, CHANGELOG.md,
+LICENSE, THIRD-PARTY-NOTICES.md, and the docs and Examples folders into the portable
 layout below, in a writable folder of your choice. Start `AwardChecker.exe`.
 The runtime contains the launcher executable/configuration, x86/x64 application
 executables/configurations and those public documents, plus Profiles, Defaults and Reports
-folders. No installer is needed. Version 1.0.4 corrected summary band/mode
-counts to use counted QSOs, showing mode-group counts when grouping is selected.
-Version 1.0.3 added the smarter local rule
-parser and the operator-driven AI-assist import; version 1.0.2 added clearer tab labels:
-active tabs are green, bold 11 pt; inactive tabs are black, bold 9 pt.
-Tab contents retain their existing fonts. Anniversary-rule import,
-calendar-month counting, UTC times and driver selection remain included.
+folders. No installer is needed.
 
 ## Workflow
 
-The window title shows the app version (`AwardChecker v1.0.5`). Loading a saved
+The window title shows the app version (`AwardChecker v1.0.6`). Loading a saved
 profile adds its saved profile name; editing the profile name does not change
 the title until the profile is successfully saved. New unsaved profiles show
 the app title without a profile name.
@@ -145,8 +141,11 @@ AwardChecker\
     AwardChecker.App.exe
     AwardChecker.App.exe.config
   README.md
+  CHANGELOG.md
   LICENSE
   THIRD-PARTY-NOTICES.md
+  Examples\
+    Coltano Marconi 2026.award.xml
   docs\
     index.html
     screenshots\
@@ -168,6 +167,20 @@ explicit warning; missing compatible prerequisites stop launch with an
 actionable diagnostic. The selected provider and architecture are passed to
 the child process. A failed database read never triggers provider switching or
 an automatic retry during that session.
+
+**Min. QSOs per station** applies to every listed Main and Member station.
+`0` disables it. Only counted QSOs satisfy it; extra contacts with another
+station cannot cover a shortfall. Any configured points requirement still applies.
+
+On **Bands, modes and groups**, use **Add modes to group...** to enable and
+assign several modes at once. Check them in the resizable two-column list of
+modes already in the editor.
+Changing an existing assignment requires confirmation and preserves its points.
+
+For Coltano Marconi 2026, load the [example profile](./Examples/Coltano%20Marconi%202026.award.xml)
+via **Load profile...**. It requires three counted QSOs each with IY5PIS and
+IQ5PJ, with repeat contacts separated by UTC day, band or mode. It checks
+two-way QSOs only; SWL submissions and official downloads are handled externally.
 
 The launcher is the portable runtime root. Profile Load/Save as dialogs start
 in root `Profiles`; CSV/HTML export dialogs start in root `Reports`. These paths
@@ -216,6 +229,17 @@ counted QSO count, not points, so a counted zero-point contact still qualifies.
 in a browser. It includes a separate header/table for each MyQTHID in the
 selected QSO view, uses visible columns in profile order, and retains one
 combined award score. Location sections never reset duplicate counting.
+**Report by QSO date** includes the same selected QSO rows in one table
+ordered from oldest to newest by UTC date and time.
+
+Both reports include your callsign, name, postal address and email below
+the title. In **User profile**, use **Load from logbook** to choose your own
+station and MyQTH from the selected DXKeeper database, or enter the details
+manually. Import only fills fields available in the logbook; review them
+before saving. **Save user profile** stores the details locally in
+`Defaults\User-Profile.xml`, independently of award profiles. Exports use
+the details currently shown in the tab. The database is never changed.
+
 Drag QSO table header borders to adjust column widths. Save the award profile
 to retain resized widths, or use **Save as user default** in the column editor
 to share them across awards. Restoring the app default restores automatic widths.
