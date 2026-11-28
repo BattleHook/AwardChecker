@@ -8,7 +8,7 @@
     :root { color-scheme: light; font-family: "Segoe UI", sans-serif; color: #172a3a; background: #f5f7fa; }
     body { max-width: 62rem; margin: auto; padding: 1.5rem; line-height: 1.6; }
     header, main, footer { background: white; padding: 1.5rem; margin-bottom: 1rem; border-radius: .5rem; }
-    h1, h2 { color: #19314b; line-height: 1.25; }
+    h1, h2, h3 { color: #19314b; line-height: 1.25; }
     a { color: #07599d; }
     a:focus-visible { outline: 3px solid #d78000; outline-offset: 3px; }
     nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding-left: 1.25rem; }
@@ -19,6 +19,7 @@
     figure { margin: 1.5rem 0; }
     figure img { display: block; max-width: 100%; height: auto; }
     figcaption { margin-top: .5rem; color: #435568; }
+    @media (max-width: 40rem) { body, header, main, footer { padding: .8rem; } }
     @media print { body { padding: 0; background: white; } header, main, footer { padding: 0; } nav { display: none; } }
   </style>
 </head>
@@ -26,12 +27,18 @@
 <header>
   <h1>AwardChecker</h1>
   <p>Windows desktop award analysis for DXKeeper logs. Version 1.0.6.</p>
+  <p><a href="https://github.com/BattleHook/AwardChecker#readme">Source and README</a>
+    | <a href="https://github.com/BattleHook/AwardChecker/blob/main/CHANGELOG.md">Changelog by version</a></p>
   <p class="notice">Independent, provisional calculations. AwardChecker reads on
     explicit request and does not edit your log, submit QSOs or certify an award.</p>
+  <p>All screenshots use AwardChecker v1.0.6 with synthetic logbook data.
+    Select a screenshot to open it at full size.</p>
   <nav aria-label="Guide sections"><ul>
-    <li><a href="#install">Install</a></li><li><a href="#profile">Create a profile</a></li>
-    <li><a href="#import">Import rules</a></li><li><a href="#counting">Counting</a></li>
-    <li><a href="#results">Results and exports</a></li><li><a href="#privacy">Privacy</a></li>
+    <li><a href="#install">Install and start</a></li><li><a href="#profile">Award profile</a></li>
+    <li><a href="#import">Import rules</a></li><li><a href="#stations">Stations</a></li>
+    <li><a href="#modes">Bands, modes and groups</a></li><li><a href="#counting">Scoring</a></li>
+    <li><a href="#results">Results and columns</a></li><li><a href="#reports">Exports and reports</a></li>
+    <li><a href="#user-profile">User profile</a></li><li><a href="#privacy">Privacy</a></li>
     <li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#build">Build and test</a></li>
     <li><a href="#support">Support</a></li>
   </ul></nav>
@@ -63,9 +70,18 @@
     <p>When replacing an older AwardScorer installation, close it first and
       preserve Profiles, Defaults and Reports. Existing profile/default formats
       remain compatible. Update your shortcut to the new launcher.</p>
+    <p>Use <strong>Browse...</strong> to select your DXKeeper <code>.mdb</code>.
+      Finish configuring the award, then select <strong>Read and score</strong>.
+      The window title shows the installed version and, after loading or
+      saving, the saved profile name.</p>
+    <figure>
+      <a href="screenshots/startup.png"><img src="screenshots/startup.png" loading="lazy"
+        alt="AwardChecker v1.0.6 startup window with the profile toolbar and DXKeeper database picker"></a>
+      <figcaption>Startup: create or load a profile, select the log and explicitly read it.</figcaption>
+    </figure>
   </section>
   <section id="profile">
-    <h2>Create or load an award profile</h2>
+    <h2>1. Profile and award levels</h2>
     <ol>
       <li>Choose <strong>New profile</strong> or <strong>Load profile...</strong>.
         The Coltano Marconi 2026 example is a separate, optional file. New profiles start with
@@ -73,27 +89,34 @@
       <li>On tab 1, set the award name, inclusive Begin/End UTC dates and times,
         counting rule, optional minimum points and counted QSOs per listed station,
         and category-specific levels.</li>
-      <li>On tab 2, enter/import main and optional member calls. Callsign-list
-        import replaces the selected category. Add at least one eligible station.</li>
-      <li>On tab 3, enable eligible bands/modes, review mode groups and choose
-        category-based or mode-based points. Mode-based scoring requires a
-        points value for every enabled mode. Use <strong>Add modes to group...</strong>
-        to check and assign several existing modes at once.</li>
-      <li>Save a named <code>.award.xml</code> profile, select your DXKeeper
-        <code>.mdb</code> with <strong>Browse...</strong>, then explicitly
-        choose <strong>Read and score</strong>.</li>
+      <li>Enter the station lists and allowed bands and modes on tabs 2 and 3.
+        For an award that specifies your own station, set the optional
+        own-station filter. Keep the official rules URL and interpretation notes
+        with the profile.</li>
+      <li><strong>Save</strong> saves the current profile.
+        <strong>Save as...</strong> creates a separate copy for reuse.</li>
     </ol>
     <p>Begin defaults to 00:00 and End to 23:59 UTC. The entire End minute counts.
       Old date-only profiles retain whole-day behavior. Saved profile names
-      appear in the title only after loading or successful saving. Screenshots in
-      this guide illustrate the workflow and may show an earlier version.</p>
+      appear in the title only after loading or successful saving.</p>
     <figure>
-      <img src="screenshots/profile.png" alt="New award profile editor with empty award levels">
-      <figcaption>Profile and award levels for a new award.</figcaption>
+      <a href="screenshots/profile.png"><img src="screenshots/profile.png" loading="lazy"
+        alt="Profile editor with sample Hunter categories and an Activator QSO-count level"></a>
+      <figcaption>Set the event window, counting rule, thresholds and achievement levels.</figcaption>
     </figure>
+    <h3>Example: Coltano Marconi 2026</h3>
+    <p>Open <code>Examples\Coltano Marconi 2026.award.xml</code> from your
+      AwardChecker folder, or <a href="https://raw.githubusercontent.com/BattleHook/AwardChecker/main/Examples/Coltano%20Marconi%202026.award.xml">download the Coltano example profile</a>
+      and save it if it opens as XML. In AwardChecker choose
+      <strong>Load profile...</strong> and select the file. Qualification requires three counted
+      QSOs with IY5PIS and three with IQ5PJ. A repeated band/mode-group combination
+      counts again on a different UTC day. Four contacts with one station and two
+      with the other do not qualify. Official requests and SWL submissions are
+      handled outside AwardChecker.</p>
     <figure>
-      <img src="screenshots/bands-modes.png" alt="Bands, modes and groups editor with example selections">
-      <figcaption>Choose eligible bands, modes and counting groups.</figcaption>
+      <a href="screenshots/coltano.png"><img src="screenshots/coltano.png" loading="lazy"
+        alt="Coltano example profile with minimum QSOs per station set to three"></a>
+      <figcaption>The optional example uses the station minimum rather than a points threshold.</figcaption>
     </figure>
   </section>
   <section id="import">
@@ -102,17 +125,68 @@
       <code>.txt</code>/<code>.md</code> files. Analyze the draft, review every
       finding and choose <strong>Apply draft to editor</strong>. Applying is
       not saving. Add missing station lists and correct unsupported rules manually.</p>
-    <p>The local parser recognizes only supported patterns. It is not a general
+    <p>The local parser recognizes supported date, band, mode, point and
+      achievement patterns, including some anniversary rules. It is not a general
       award-rule interpreter. For other wording, <strong>Copy AI prompt</strong>
       places a prompt and the supplied text on your clipboard. You may paste it
       into your own AI chat, then paste its structured answer back for local
-      validation. AwardChecker sends nothing itself; you decide what leaves
-      the PC and must verify the answer.</p>
+      validation. Paste the answer into the same box, select <strong>Analyze rules</strong>
+      again and review rejected tokens or missing fields before applying it.
+      AwardChecker sends nothing itself; you decide what leaves the PC and
+      must verify the answer.</p>
     <p>The structured format keeps the header <code>AWARDSCORER-IMPORT: 1</code>
       for compatibility. Only import content you are authorized to use.</p>
     <figure>
-      <img src="screenshots/rule-import.png" alt="Rule importer displaying a synthetic example and review items">
+      <a href="screenshots/rule-import.png"><img src="screenshots/rule-import.png" loading="lazy"
+        alt="Rule import dialog showing fictional rules, analysis results and AI prompt controls"></a>
       <figcaption>Review a draft interpretation of synthetic rules before applying it.</figcaption>
+    </figure>
+  </section>
+  <section id="stations">
+    <h2>2. Main and member stations</h2>
+    <p>Enter the award's eligible calls in the Main and optional Member lists.
+      Use <strong>Import TXT (replace)...</strong> beside the appropriate list
+      to replace that list only. TXT imports are copied into the award profile;
+      changes to the original text file do not update a saved profile.</p>
+    <p>Main and Member can carry different points in category-based scoring.
+      Calls match exactly after normalization; a portable suffix is not removed
+      automatically. Fix invalid or lookalike characters before saving.</p>
+    <figure>
+      <a href="screenshots/stations.png"><img src="screenshots/stations.png" loading="lazy"
+        alt="Station tab with separate Main and Member lists and TXT import controls"></a>
+      <figcaption>Review the two lists separately before scoring.</figcaption>
+    </figure>
+  </section>
+  <section id="modes">
+    <h2>3. Bands, modes and groups</h2>
+    <p>Check only the bands and modes the award accepts. Use
+      <strong>Add band...</strong> when a band is missing, or add a mode row
+      for an additional mode. A recorded submode takes priority over its parent
+      mode, so include the eligible submodes you expect in the log.</p>
+    <p>Each mode can have one group. When the rule counts by group, aliases can
+      share a key (for example USB/LSB under SSB), while FT8 and FT4 can be kept
+      separate. Grouping and points are independent. Switch to mode-based
+      scoring to enter points on each enabled mode instead of using Main/Member
+      points.</p>
+    <figure>
+      <a href="screenshots/bands-modes.png"><img src="screenshots/bands-modes.png" loading="lazy"
+        alt="Bands and modes page with selected bands, eligible mode groups and the bulk assignment button"></a>
+      <figcaption>Review eligibility and select the scoring basis.</figcaption>
+    </figure>
+    <p><strong>Add modes to group...</strong> opens a resizable two-column
+      checklist of existing modes, including disabled ones. Select the destination
+      group, check several entries and apply once. Checked modes are enabled;
+      moving a mode from another group requires confirmation and leaves its points
+      intact. Unchecked modes are unchanged.</p>
+    <figure>
+      <a href="screenshots/bulk-modes.png"><img src="screenshots/bulk-modes.png" loading="lazy"
+        alt="Two-column mode checklist with FT4, FT8 and RTTY checked for the DIGI group"></a>
+      <figcaption>Assign several current modes to one group in a single action.</figcaption>
+    </figure>
+    <figure>
+      <a href="screenshots/mode-points.png"><img src="screenshots/mode-points.png" loading="lazy"
+        alt="Mode-based scoring with a points value on each enabled mode row"></a>
+      <figcaption>Use mode-based points when the award scores modes differently.</figcaption>
     </figure>
   </section>
   <section id="counting">
@@ -130,6 +204,9 @@
       <li>Hunter levels use points and any unique-main requirement together.
         The basic minimum qualification remains separate. Activator QSO-count
         levels are not evaluated from a Hunter log.</li>
+      <li><strong>Min. QSOs per station</strong> applies to each listed Main or
+        Member station, including unworked stations. Only counted QSOs satisfy
+        it, independently of any points requirement. Set it to zero to disable it.</li>
       <li>MyQTHID sections share one combined score and never reset duplicate keys.</li>
     </ul>
     <p>The summary counts distinct bands represented by <strong>Counted</strong>
@@ -138,23 +215,99 @@
       do not inflate these totals.</p>
   </section>
   <section id="results">
-    <h2>Review results and export</h2>
-    <p>Use the QSO details, station scores and award qualification tabs. Results
-      are a snapshot: changing rules/database selection invalidates them, and
+    <h2>4. Scores and QSO details</h2>
+    <p>Results are a snapshot: changing rules/database selection invalidates them, and
       refreshing always requires an explicit read.</p>
-    <p>Choose All MyQTHIDs or a location section for display. QSO CSV exports
-      include all locations in the selected row view and all detail columns.
-      Station CSV follows its counted-station filter. Sectioned HTML uses
-      visible columns in profile order and includes location headers.</p>
-    <p><strong>QSO columns...</strong> controls order/visibility. Drag table
-      headers to resize columns. Save your profile or explicitly save/restore a
-      user-default layout; app-default restore does not delete user settings.</p>
-    <p>Exports are stored in the portable Reports folder. Review HTML/CSV before
-      sharing: location headers may include your address. Hide unneeded columns
-      and use landscape/scaling when printing wide reports.</p>
+    <h3>QSO details</h3>
+    <p>Choose <strong>Listed-station QSOs</strong>, <strong>Counted QSOs only</strong>,
+      <strong>Needs review only</strong> or <strong>All period QSOs</strong>.
+      Inspect the status and reason for contacts that did not count. Choose
+      <strong>All MyQTHIDs</strong> or an individual location for display; this
+      selection does not change the score or the exports.</p>
     <figure>
-      <img src="screenshots/results.png" alt="Results summary and QSO details using synthetic data">
-      <figcaption>Review counted QSOs and summary totals using synthetic data.</figcaption>
+      <a href="screenshots/results.png"><img src="screenshots/results.png" loading="lazy"
+        alt="QSO results at one MyQTHID with report buttons and scoring summary"></a>
+      <figcaption>Inspect QSO rows against the combined award summary.</figcaption>
+    </figure>
+    <h3>Station scores and award qualification</h3>
+    <p><strong>Station scores</strong> shows per-station counts and highlights
+      stations with at least one counted QSO, even if it is worth zero points.
+      <strong>Only stations with counted QSOs</strong> narrows that view.
+      <strong>Award qualification</strong> shows the evaluated achievement levels;
+      the summary shows basic qualification and station minimum progress.</p>
+    <figure>
+      <a href="screenshots/station-scores.png"><img src="screenshots/station-scores.png" loading="lazy"
+        alt="Station scores filtered to worked stations, with counted contacts highlighted"></a>
+      <figcaption>Filter the station list to counted contacts.</figcaption>
+    </figure>
+    <figure>
+      <a href="screenshots/qualification.png"><img src="screenshots/qualification.png" loading="lazy"
+        alt="Award qualification subtab with per-level category, requirements and evaluation status"></a>
+      <figcaption>Check each achievement threshold and its status.</figcaption>
+    </figure>
+    <figure>
+      <a href="screenshots/coltano-results.png"><img src="screenshots/coltano-results.png" loading="lazy"
+        alt="Coltano results where six counted QSOs are not enough because only one of two stations meets the minimum"></a>
+      <figcaption>In this 4 + 2 example, the station minimum is not met even though six QSOs counted.</figcaption>
+    </figure>
+    <h3>QSO columns</h3>
+    <p>Use <strong>QSO columns...</strong> to check visible columns and change
+      their order with <strong>Move up</strong>/<strong>Move down</strong>. Drag
+      table header borders to resize them. Save the award profile to retain its
+      layout. You can also save a separate user default or restore that default
+      or the app default without changing other profiles.</p>
+    <figure>
+      <a href="screenshots/qso-columns.png"><img src="screenshots/qso-columns.png" loading="lazy"
+        alt="QSO columns checklist with order controls and buttons for user and app defaults"></a>
+      <figcaption>Keep a report layout per award, or reuse a layout across awards.</figcaption>
+    </figure>
+  </section>
+  <section id="reports">
+    <h2>CSV and HTML exports</h2>
+    <ul>
+      <li><strong>Export QSO CSV</strong> uses the selected QSO row filter,
+        all locations and all detail columns (including hidden ones).</li>
+      <li><strong>Export station CSV</strong> follows the station filter.
+        <strong>Export award CSV</strong> exports the qualification results.</li>
+      <li><strong>Sectioned report...</strong> creates an HTML table per MyQTHID
+        with location headers, sharing one combined score.</li>
+      <li><strong>Report by QSO date...</strong> uses the same QSO view in one
+        table, oldest first by UTC date and time.</li>
+    </ul>
+    <p>Both HTML reports use the visible column order and saved widths and can
+      include the details shown in the User profile tab. The export dialogs start
+      in <code>Reports</code>. Open the HTML in a browser to read or print it;
+      review addresses and other details before sharing. For wide reports, hide
+      unneeded columns or print in landscape with scaling.</p>
+    <figure>
+      <a href="screenshots/report-sectioned.png"><img src="screenshots/report-sectioned.png" loading="lazy"
+        alt="Browser view of a synthetic HTML award report arranged in location sections"></a>
+      <figcaption>Sectioned report: one award summary and separate location tables.</figcaption>
+    </figure>
+    <figure>
+      <a href="screenshots/report-chronological.png"><img src="screenshots/report-chronological.png" loading="lazy"
+        alt="Browser view of a synthetic HTML award report with QSOs in UTC date order"></a>
+      <figcaption>Chronological report: the same QSO selection in time order.</figcaption>
+    </figure>
+  </section>
+  <section id="user-profile">
+    <h2>5. User profile</h2>
+    <p>Enter your callsign, name, postal address and email manually, or choose
+      <strong>Load from logbook...</strong> to select a station and MyQTH from
+      the chosen DXKeeper database. Import is read-only and fills only fields
+      available in the logbook; review the imported details before saving.</p>
+    <p><strong>Save user profile</strong> writes <code>Defaults\User-Profile.xml</code>
+      independently of the award. Reports use the details currently shown in
+      the tab. Do not share the user profile or unreviewed reports.</p>
+    <figure>
+      <a href="screenshots/user-profile.png"><img src="screenshots/user-profile.png" loading="lazy"
+        alt="User profile tab filled with fictional operator contact details"></a>
+      <figcaption>Set the operator details shown below the report title.</figcaption>
+    </figure>
+    <figure>
+      <a href="screenshots/user-profile-import.png"><img src="screenshots/user-profile-import.png" loading="lazy"
+        alt="Load from DXKeeper dialog listing fictional station and MyQTH options"></a>
+      <figcaption>Choose which logbook station and location to copy into the editor.</figcaption>
     </figure>
   </section>
   <section id="privacy">
